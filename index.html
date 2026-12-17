@@ -133,6 +133,7 @@ ul.plain li{margin:4px 0}
 .req{color:var(--err600)}
 .input,select.input,textarea.input{font:inherit;font-size:16px;line-height:24px;height:40px;border:1px solid var(--n400);border-radius:8px;background:#fff;color:var(--n700);padding:8px 12px;width:100%}
 textarea.input{height:auto;min-height:96px;resize:vertical}
+.t-compact th,.t-compact td{padding:10px 5px;font-size:13px}
 .input:focus{outline:none;border-color:var(--p600);box-shadow:0 0 0 4px var(--p100)}
 .input[readonly]{background:var(--n100);border-color:var(--n300);color:var(--n500)}
 .help{font-size:14px;line-height:20px;color:var(--n500)}
@@ -435,6 +436,11 @@ td{padding:12px;border-bottom:1px solid var(--n200);color:var(--n950);vertical-a
 .st-side .cnt{min-width:24px;text-align:center;font-size:12px;border-radius:999px;background:var(--n100);color:var(--n700);padding:1px 8px}
 .st-side a[aria-current="page"] .cnt{background:var(--p600);color:#fff}
 .hij{display:block;color:var(--n700);margin-top:2px}
+.dd-mode{display:inline-flex;border:1px solid var(--n400);border-radius:8px;overflow:hidden;margin-bottom:8px}
+.dd-mode button{font:inherit;font-size:13px;padding:4px 14px;border:0;background:#fff;color:var(--n700);cursor:pointer}
+.dd-mode button[aria-pressed="true"]{background:var(--p600);color:#fff}
+.dd-h{display:flex;gap:8px}.dd-h select{flex:1;min-width:0}
+.dd [hidden]{display:none!important}
 .acc-t{display:flex;align-items:center;gap:8px;background:none;border:0;font:inherit;cursor:pointer;padding:0;color:inherit;text-align:start}
 .acc-t .chev{width:16px;display:inline-flex}
 .acc-t .chev svg{transition:transform .15s}
@@ -610,6 +616,42 @@ function fmtDate(t){var d=new Date(t);return pad(d.getDate())+"/"+pad(d.getMonth
 function fmtDT(t){var d=new Date(t);return fmtDate(t)+" "+pad(d.getHours())+":"+pad(d.getMinutes());}
 function hijri(v){if(!v)return "";try{return new Intl.DateTimeFormat("ar-SA-u-ca-islamic-umalqura-nu-latn",{day:"2-digit",month:"2-digit",year:"numeric"}).format(new Date(v+"T12:00:00")).replace(/[\u200e\u200f]/g,"");}catch(e){return "";}}
 function fmtBoth(v){if(!v)return "";var h=hijri(v);return fmtISO(v)+" م"+(h?" — "+h:"");}
+var HMONTHS=["المحرم","صفر","ربيع الأول","ربيع الآخر","جمادى الأولى","جمادى الآخرة","رجب","شعبان","رمضان","شوال","ذو القعدة","ذو الحجة"];
+function hParts(iso){try{var o={};new Intl.DateTimeFormat("en-u-ca-islamic-umalqura-nu-latn",{day:"numeric",month:"numeric",year:"numeric"}).formatToParts(new Date(iso+"T12:00:00")).forEach(function(p){if(p.type!=="literal"&&p.type!=="era")o[p.type]=parseInt(p.value,10);});return o.year?o:null;}catch(e){return null;}}
+function h2g(y,m,d){var base=Date.UTC(622,6,16)+((y-1)*354.36708+(m-1)*29.530588+(d-1))*864e5;for(var k=-5;k<=5;k++){var t=new Date(base+k*864e5),iso=t.getUTCFullYear()+"-"+String(t.getUTCMonth()+1).padStart(2,"0")+"-"+String(t.getUTCDate()).padStart(2,"0");var hp=hParts(iso);if(hp&&hp.year===y&&hp.month===m&&hp.day===d)return iso;}return "";}
+function ddBoth(iso){return iso?"ميلادي: "+fmtISO(iso)+" م — هجري: "+hijri(iso):"";}
+function ddHTML(id,val,field,desc){
+  var mode=(UI.ddMode&&UI.ddMode[id])||"g",hp=val?hParts(val):null;
+  var days="",yrs="",mos="";
+  for(var i=1;i<=30;i++)days+='<option value="'+i+'"'+(hp&&hp.day===i?" selected":"")+'>'+i+'</option>';
+  HMONTHS.forEach(function(n,i){mos+='<option value="'+(i+1)+'"'+(hp&&hp.month===i+1?" selected":"")+'>'+n+'</option>';});
+  for(var y=1400;y<=1480;y++)yrs+='<option value="'+y+'"'+(hp&&hp.year===y?" selected":"")+'>'+y+'</option>';
+  return '<div class="dd" id="dd_'+id+'"><div class="dd-mode" role="group" aria-label="نوع التقويم"><button type="button" data-action="ddMode" data-dd="'+id+'" data-m="g" aria-pressed="'+(mode==="g")+'">ميلادي</button><button type="button" data-action="ddMode" data-dd="'+id+'" data-m="h" aria-pressed="'+(mode==="h")+'">هجري</button></div>'+
+   '<input type="hidden" id="'+id+'" '+(field?'data-field="'+field+'" ':'')+'value="'+esc(val||"")+'">'+
+   '<div class="dd-g"'+(mode==="g"?"":" hidden")+'><input class="input" id="'+id+'_g" data-ddin="'+id+'" data-k="g" type="date" value="'+esc(val||"")+'" '+(desc||"")+'></div>'+
+   '<div class="dd-h"'+(mode==="h"?"":" hidden")+'><select class="input" id="'+id+'_hd" data-ddin="'+id+'" data-k="h" aria-label="اليوم"><option value="">اليوم</option>'+days+'</select><select class="input" id="'+id+'_hm" data-ddin="'+id+'" data-k="h" aria-label="الشهر"><option value="">الشهر</option>'+mos+'</select><select class="input" id="'+id+'_hy" data-ddin="'+id+'" data-k="h" aria-label="السنة"><option value="">السنة</option>'+yrs+'</select></div>'+
+   '<span class="hij" id="'+id+'_both" aria-live="polite">'+ddBoth(val)+'</span></div>';
+}
+function ddChange(el){
+  var id=el.dataset.ddin,iso="",bad=false;
+  if(el.dataset.k==="g")iso=el.value;
+  else{var d=parseInt($("#"+id+"_hd").value,10),m=parseInt($("#"+id+"_hm").value,10),y=parseInt($("#"+id+"_hy").value,10);if(d&&m&&y){iso=h2g(y,m,d);bad=!iso;}else return;}
+  var hid=$("#"+id);hid.value=iso;
+  var g=$("#"+id+"_g");if(g)g.value=iso;
+  var hp=iso?hParts(iso):null;
+  if(hp){$("#"+id+"_hd").value=hp.day;$("#"+id+"_hm").value=hp.month;$("#"+id+"_hy").value=hp.year;}
+  else if(!bad&&el.dataset.k==="g"){$("#"+id+"_hd").value="";$("#"+id+"_hm").value="";$("#"+id+"_hy").value="";}
+  $("#"+id+"_both").textContent=bad?"التاريخ الهجري المدخل غير صحيح.":ddBoth(iso);
+  if(id==="q_from"||id==="q_to")qCheck();
+}
+function qCheck(){
+  var q=UI.q=UI.q||{};["ref","status","stage","from","to","regNo","unifiedNo","funder"].forEach(function(k){var el=$("#q_"+k);if(el)q[k]=el.value;});
+  UI.qErr=(q.from&&q.to&&q.to<q.from)?"يجب ألا يكون تاريخ التقديم إلى أقل من تاريخ التقديم من.":"";
+  var host=$("#f-q_to");if(!host)return;
+  host.classList.toggle("invalid",!!UI.qErr);
+  var e=$("#q_to-err");if(!e){e=document.createElement("span");e.className="err";e.id="q_to-err";host.appendChild(e);}
+  e.textContent=UI.qErr;
+}
 function fmtISO(v){if(!v)return "";var p=v.split("-");return p.length===3?p[2]+"/"+p[1]+"/"+p[0]:v;}
 function byId(id){for(var i=0;i<S.requests.length;i++)if(S.requests[i].id===id)return S.requests[i];return null;}
 function tag(st){return '<span class="tag st-'+st+'">'+STATUS[st]+'</span>';}
@@ -644,7 +686,7 @@ function renderShell(){
   }else{
     items=[["صندوق الطلبات","inbox"]];
   }
-  var cur=(UI.view==="inbox"||UI.view==="outbox"||UI.view==="process")?"inbox":(UI.role==="applicant"?"guide":"inbox");
+  var cur=(UI.view==="inbox"||UI.view==="outbox"||UI.view==="all"||UI.view==="process")?"inbox":(UI.role==="applicant"?"guide":"inbox");
   $("#navList").innerHTML=items.map(function(it){
     var isCur=it[1]===cur;
     return '<li><a href="#" '+(it[1]==="noop"?'data-action="noop"':'data-action="go" data-view="'+it[1]+'"')+(isCur?' aria-current="page"':'')+'>'+it[0]+'</a></li>';
@@ -675,8 +717,9 @@ function render(focusMain){
     else if(v==="letter")html=vLetterPage();
     else if(v==="verify")html=vVerify();
     else if(v==="outbox")html=vOutbox();
+    else if(v==="all")html=vAll();
     else {UI.view="inbox";html=vInbox();}
-    if(v==="inbox"||v==="outbox"||v==="process")html='<div class="st-layout">'+staffSide(v==="process"?(UI.box||"inbox"):UI.view)+'<div class="st-main">'+html+'</div></div>';
+    if(v==="inbox"||v==="outbox"||v==="all"||v==="process")html='<div class="st-layout">'+staffSide(v==="process"?(UI.box||"inbox"):UI.view)+'<div class="st-main">'+html+'</div></div>';
   }
   var svc=(UI.role==="applicant"&&(UI.view==="home"||UI.view==="form"||UI.view==="guide"));
   $(".page-head").style.display=svc?"none":"";
@@ -885,10 +928,12 @@ function fieldHTML(f,val,err,opts){
     ctl='<select class="input" id="'+id+'" data-field="'+f.id+'" '+desc+' aria-required="true"><option value="">اختر</option>'+f.options.map(function(o){return '<option '+(val===o?"selected":"")+'>'+o+'</option>';}).join("")+'</select>';
   }else if(f.type==="textarea"){
     ctl='<textarea class="input" id="'+id+'" data-field="'+f.id+'" '+desc+' aria-required="true">'+esc(val||"")+'</textarea>';
+  }else if(f.type==="date"&&!opts.ro){
+    ctl=ddHTML(id,val,f.id,desc);
   }else{
-    ctl='<input class="input" id="'+id+'" data-field="'+f.id+'" type="'+(f.type==="date"?"date":f.email?"email":"text")+'" value="'+esc(val||"")+'" '+desc+' aria-required="true"'+(f.ltr?' dir="ltr" style="text-align:right"':'')+(f.digits?' inputmode="numeric"':'')+(opts.ro?' readonly aria-readonly="true"':'')+'>';
+    ctl='<input class="input" id="'+id+'" data-field="'+f.id+'" type="'+(f.type==="date"?"date":f.email?"email":"text")+'" value="'+esc(val||"")+'" '+desc+' aria-required="true"'+(f.ltr?' dir="ltr" style="text-align:right"':'')+(f.digits?' inputmode="numeric"':'')+(opts.ro?' readonly aria-readonly="true"':'')+'>'+(f.type==="date"?'<span class="hij">'+ddBoth(val)+'</span>':'');
   }
-  return '<div class="field'+inv+'" id="f-'+id+'"><label for="'+id+'">'+f.label+reqM+'</label>'+ctl+helpH+errH+'</div>';
+  return '<div class="field'+inv+'" id="f-'+id+'"><label for="'+id+(f.type==="date"&&!opts.ro?'_g':'')+'">'+f.label+reqM+'</label>'+ctl+helpH+errH+'</div>';
 }
 function validateField(f,v){
   v=(v||"").trim();
@@ -998,10 +1043,10 @@ function inboxList(role){return S.requests.filter(function(r){return r.status===
 function outboxList(role){return S.requests.filter(function(r){return r.status!=="draft"&&!(r.status==="processing"&&STAGE_ROLE[r.stage]===role)&&r.log.some(function(l){return l.roleKey===role;});}).sort(function(a,b){return lastMine(b,role).at-lastMine(a,role).at;});}
 function lastMine(r,role){var l=r.log.filter(function(x){return x.roleKey===role;});return l[l.length-1]||{at:0,action:""};}
 function staffSide(cur){
-  var items=[["inbox","صندوق الوارد",inboxList(UI.role).length],["outbox","صندوق الصادر",outboxList(UI.role).length]];
+  var items=[["inbox","صندوق الوارد",inboxList(UI.role).length],["outbox","صندوق الصادر",outboxList(UI.role).length],["all","البحث في الطلبات",allList().length]];
   return '<nav class="st-side" aria-label="قائمة الموظف"><ul>'+items.map(function(x){return '<li><a href="#" data-action="go" data-view="'+x[0]+'"'+(cur===x[0]?' aria-current="page"':'')+'>'+SIDE_IC[x[0]]+'<span>'+x[1]+'</span><span class="cnt">'+x[2]+'</span></a></li>';}).join("")+'</ul></nav>';
 }
-var SIDE_IC={inbox:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 13l2-8h12l2 8M4 13v6h16v-6M4 13h5l1 2h4l1-2h5"/></svg>',outbox:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12v7h16v-7M12 15V4M8 8l4-4 4 4"/></svg>'};
+var SIDE_IC={all:'<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6"/><path d="M16 16l4 4"/></svg>',inbox:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 13l2-8h12l2 8M4 13v6h16v-6M4 13h5l1 2h4l1-2h5"/></svg>',outbox:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12v7h16v-7M12 15V4M8 8l4-4 4 4"/></svg>'};
 function vInbox(){
   var role=UI.role;UI.box="inbox";
   head([["صندوق الوارد","inbox"]],"صندوق الوارد — "+ROLES[role].name);
@@ -1009,6 +1054,46 @@ function vInbox(){
   var h='<div class="card"><h2>الطلبات الواردة</h2><div class="table-wrap"><table><thead><tr><th scope="col">رقم الطلب</th><th scope="col">اسم مقدم الطلب</th><th scope="col">الجهة التمويلية</th><th scope="col">تاريخ التقديم</th><th scope="col">المرحلة</th><th scope="col">الإجراء</th></tr></thead><tbody>';
   if(!mine.length)h+='<tr><td colspan="6" class="empty">لا توجد طلبات بانتظار إجرائك.</td></tr>';
   mine.forEach(function(r){h+='<tr><td><span class="ltr">'+r.ref+'</span></td><td>'+esc(r.data.coopName)+'</td><td>'+esc(funderName(r.data))+'</td><td>'+fmtDate(r.submittedAt)+'</td><td>'+STAGE[r.stage]+'</td><td><button class="btn btn-primary btn-sm" type="button" data-action="process" data-id="'+r.id+'">معالجة الطلب</button></td></tr>';});
+  return h+'</tbody></table></div></div>';
+}
+function allList(){return S.requests.filter(function(r){return r.status!=="draft";}).sort(function(a,b){return (b.submittedAt||0)-(a.submittedAt||0);});}
+function filterAll(q){
+  var from=q.from?new Date(q.from+"T00:00:00").getTime():0,to=q.to?new Date(q.to+"T23:59:59").getTime():Infinity;
+  return allList().filter(function(r){
+    if(q.ref&&String(r.ref).indexOf(q.ref.trim())<0)return false;
+    if(q.status&&r.status!==q.status)return false;
+    if(q.stage&&!(r.status==="processing"&&r.stage===q.stage))return false;
+    if(q.regNo&&String(r.data.regNo||"").indexOf(q.regNo.trim())<0)return false;
+    if(q.unifiedNo&&String(r.data.unifiedNo||r.account||"").indexOf(q.unifiedNo.trim())<0)return false;
+    if(q.funder&&funderName(r.data)!==q.funder)return false;
+    var t=r.submittedAt||0;if(t<from||t>to)return false;
+    return true;
+  });
+}
+function vAll(){
+  UI.box="all";var q=UI.q=UI.q||{};
+  head([["البحث في الطلبات","all"]],"البحث في الطلبات — "+ROLES[UI.role].name);
+  function opt(v,l,cur){return '<option value="'+v+'"'+(cur===v?" selected":"")+'>'+l+'</option>';}
+  var stOpts=opt("","الكل",q.status||"")+["processing","returned","rejected","completed","cancelled"].map(function(k){return opt(k,STATUS[k],q.status);}).join("");
+  var sgOpts=opt("","الكل",q.stage||"")+["study","recommend","approval"].map(function(k){return opt(k,STAGE[k],q.stage);}).join("");
+  var fnOpts=opt("","الكل",q.funder||"")+FUNDERS.map(function(f){return opt(f,f,q.funder);}).join("");
+  var qe=UI.qErr||"";
+  function fld(id,label,inner,help,err){return '<div class="field'+(err?' invalid':'')+'" id="f-q_'+id+'"><label class="lbl" for="q_'+id+(inner.indexOf('class="dd"')>=0?'_g':'')+'">'+label+'</label>'+inner+(help||"")+(err?'<span class="err" id="q_'+id+'-err">'+err+'</span>':'')+'</div>';}
+  function inp(id,type,ltr){return '<input class="input'+(ltr?' ltr':'')+'" id="q_'+id+'" type="'+type+'" value="'+esc(q[id]||"")+'">';}
+  var h='<div class="card"><h2>البحث في الطلبات</h2><div class="grid">'+
+    fld("ref","رقم الطلب",inp("ref","text",1))+
+    fld("status","حالة الطلب",'<select class="input" id="q_status">'+stOpts+'</select>')+
+    fld("stage","مرحلة الطلب",'<select class="input" id="q_stage">'+sgOpts+'</select>')+
+    fld("from","تاريخ التقديم من",ddHTML("q_from",q.from||""))+
+    fld("to","تاريخ التقديم إلى",ddHTML("q_to",q.to||""),"",qe)+
+    fld("regNo","رقم تسجيل التعاونية",inp("regNo","text",1))+
+    fld("unifiedNo","الرقم الموحد للسجل التجاري",inp("unifiedNo","text",1))+
+    fld("funder","الجهة التمويلية",'<select class="input" id="q_funder">'+fnOpts+'</select>')+
+    '</div><div class="actions" style="margin-top:16px"><button class="btn btn-primary" type="button" data-action="qSearch">بحث</button><button class="btn btn-outline" type="button" data-action="qClear">مسح</button></div></div>';
+  var rows=qe?[]:filterAll(q);
+  h+='<div class="card"><h2>نتائج البحث <span class="muted">('+rows.length+')</span></h2><div class="table-wrap"><table class="t-compact"><thead><tr><th scope="col">رقم الطلب</th><th scope="col">اسم مقدم الطلب</th><th scope="col">رقم تسجيل التعاونية</th><th scope="col">الرقم الموحد للسجل التجاري</th><th scope="col">الجهة التمويلية</th><th scope="col">تاريخ التقديم</th><th scope="col">الحالة</th><th scope="col">مرحلة الطلب</th><th scope="col">عرض</th></tr></thead><tbody>';
+  if(!rows.length)h+='<tr><td colspan="9" class="empty">لا توجد طلبات مطابقة لنتائج البحث.</td></tr>';
+  rows.forEach(function(r){h+='<tr><td><span class="ltr">'+r.ref+'</span></td><td>'+esc(r.data.coopName)+'</td><td><span class="ltr">'+esc(r.data.regNo||"")+'</span></td><td><span class="ltr">'+esc(r.data.unifiedNo||r.account||"")+'</span></td><td>'+esc(funderName(r.data))+'</td><td>'+fmtDate(r.submittedAt)+'</td><td>'+tag(r.status)+'</td><td>'+(r.status==="processing"?STAGE[r.stage]:"—")+'</td><td><button class="btn btn-outline btn-sm" type="button" data-action="process" data-id="'+r.id+'">عرض</button></td></tr>';});
   return h+'</tbody></table></div></div>';
 }
 function vOutbox(){
@@ -1024,7 +1109,7 @@ function actionsFor(r){
   if(r.status!=="processing"||STAGE_ROLE[r.stage]!==UI.role)return null;
   if(r.stage==="study"){var base=[["return","إعادة الطلب للمستفيد"],["reject","رفض الطلب"]];if(r.integ&&r.integ.ok)return [["toRecommend","رفع الطلب للتوصية"]].concat(base);return base;}
   if(r.stage==="recommend")return [["toApproval","رفع الطلب للاعتماد"],["toStudy","إعادة الطلب لإدارة التعاونيات الزراعية"],["reject","رفض الطلب"]];
-  if(r.stage==="approval")return [["approve","اعتماد الطلب وخطاب التأييد"],["toRecommendBack","إعادة الطلب لمدير عام الإدارة العامة"],["reject","رفض الطلب"]];
+  if(r.stage==="approval")return [["approve","اعتماد الطلب وخطاب التأييد"],["toRecommendBack","إعادة الطلب لمدير عام الإدارة العامة للتسويق والجمعيات التعاونية الزراعية"],["reject","رفض الطلب"]];
 }
 var LIC_DEMO={no:"24/01/011303/709",issued:"2024-08-27",expires:"2026-08-27",name:"جمعية منتجات الثروة الحيوانية التعاونية",idNo:"1029141890",activity:"زراعة الطماطم",capacity:"1000000.0",irrigation:"ري بالتنقيط",power:"كهرباء عامة",water:"آبار",region:"الرياض",city:"الدوادمي",center:"مركز عنز",area:"1,033,000.0",lands:[["1","صك ملكية","214507008197","",""]],coords:[["25.386989","44.14767"],["25.386101","44.147249"],["25.379494","44.144552"],["25.379608","44.1316"]]};
 function licHTML(L){
@@ -1054,7 +1139,7 @@ function integCard(r,acts){
 }
 function vProcess(){
   var r=byId(UI.id),acts=actionsFor(r),p=r.project||{};
-  head([[UI.box==="outbox"?"صندوق الصادر":"صندوق الوارد",UI.box||"inbox"],["معالجة الطلب","process"]],"الطلب <span class=\"ltr\" style=\"font-size:20px\">"+r.ref+"</span>");
+  head([[UI.box==="outbox"?"صندوق الصادر":UI.box==="all"?"البحث في الطلبات":"صندوق الوارد",UI.box||"inbox"],["معالجة الطلب","process"]],"الطلب <span class=\"ltr\" style=\"font-size:20px\">"+r.ref+"</span>");
   var h='<div class="card"><div class="actions">'+tag(r.status)+(r.status==="processing"?'<span class="chip">'+STAGE[r.stage]+'</span>':'')+'<span class="muted">تاريخ التقديم: '+fmtDate(r.submittedAt)+'</span></div></div>';
   var ptab=acts?(UI.ptab||0):0;
   if(acts)h+='<div class="tabs p-tabs" role="tablist" aria-label="معالجة الطلب">'+["بيانات الطلب","الإجراءات"].map(function(x,i){return '<button role="tab" type="button" id="ptab'+i+'" aria-controls="ptp" aria-selected="'+(i===ptab)+'" tabindex="'+(i===ptab?0:-1)+'" data-action="ptab" data-i="'+i+'">'+x+'</button>';}).join("")+'</div><div role="tabpanel" id="ptp" aria-labelledby="ptab'+ptab+'">';
@@ -1069,7 +1154,7 @@ function vProcess(){
   var pc="",ac="",lc1="",acA="",acB="";
   if(editProj){
     pc+='<div class="card"><div class="actions" style="margin-bottom:8px"><h2 style="margin:0">بيانات استكمال الخطاب والتوصية</h2><span class="sp"></span></div><div class="demo-fill" role="note"><span class="tag-proto">للعرض فقط</span><span class="sp">زر يحاكي استكمال البيانات آليًا أثناء العرض، وليس جزءًا من الخدمة.</span><button type="button" class="btn btn-outline btn-sm" data-action="demoProj" data-id="'+r.id+'">محاكاة استكمال البيانات آليًا</button></div><p class="req-note">الحقول المعلَّمة بـ <span class="req">*</span> إلزامية لرفع الطلب للتوصية.</p><div class="grid">';
-    PROJ.forEach(function(f){pc+=fieldHTML(f,p[f.id],UI.errors[f.id],{prefix:"p_",ro:!!(r.integ&&r.integ.ok&&f.id!=="projectName"&&f.id!=="addressee"),help:f.type==="date"?f.src+'<span class="hij" id="hijLic">'+(p[f.id]?"يوافق: "+hijri(p[f.id]):"")+'</span>':f.src});});
+    PROJ.forEach(function(f){pc+=fieldHTML(f,p[f.id],UI.errors[f.id],{prefix:"p_",ro:!!(r.integ&&r.integ.ok&&f.id!=="projectName"&&f.id!=="addressee"),help:f.src});});
     pc+='</div><div class="grid" style="grid-template-columns:1fr;margin-top:16px">'+fieldHTML({id:"recommendation",label:"التوصية",type:"textarea"},p.recommendation,UI.errors.recommendation,{prefix:"p_",help:"توصية إدارة التعاونيات الزراعية بشأن الطلب."})+'</div>';
     pc+='<div class="actions" style="margin-top:16px"><button class="btn btn-outline" type="button" data-action="saveProj">حفظ البيانات ومعاينة الخطاب</button></div></div>';
   }else if(p.recommendation){
@@ -1174,7 +1259,7 @@ function doStaffAction(r){
     if(!r.verification&&!(r.integ&&r.integ.ok))e.pAction="لا يمكن الرفع للتوصية قبل التحقق من الترخيص التشغيلي.";
   }
   if(Object.keys(e).length){UI.errors=e;UI.ptab=1;render();focusFirstError();return;}
-  var labels={toLic:"طلب التحقق من الترخيص التشغيلي",return:"إعادة الطلب للمستفيد",reject:"رفض الطلب",verifyOk:"توثيق نتيجة التحقق: الترخيص التشغيلي صحيح",verifyBad:"توثيق نتيجة التحقق: الترخيص التشغيلي غير صحيح",toRecommend:"رفع الطلب للتوصية",toApproval:"رفع الطلب للاعتماد",approve:"اعتماد الطلب وخطاب التأييد",toStudy:"إعادة الطلب لإدارة التعاونيات الزراعية",toRecommendBack:"إعادة الطلب لمدير عام الإدارة العامة"};
+  var labels={toLic:"طلب التحقق من الترخيص التشغيلي",return:"إعادة الطلب للمستفيد",reject:"رفض الطلب",verifyOk:"توثيق نتيجة التحقق: الترخيص التشغيلي صحيح",verifyBad:"توثيق نتيجة التحقق: الترخيص التشغيلي غير صحيح",toRecommend:"رفع الطلب للتوصية",toApproval:"رفع الطلب للاعتماد",approve:"اعتماد الطلب وخطاب التأييد",toStudy:"إعادة الطلب لإدارة التعاونيات الزراعية",toRecommendBack:"إعادة الطلب لمدير عام الإدارة العامة للتسويق والجمعيات التعاونية الزراعية"};
   modal({title:"تأكيد الإجراء",text:"هل أنت متأكد من تنفيذ الإجراء: «"+labels[a]+"»؟",ok:"تأكيد",danger:a==="reject",onOk:function(){
     var em=r.data.email;
     if(a==="toLic"){r.stage="licensing";addLog(r,labels[a],c,"processing");notifyStaff("licensing",r);}
@@ -1220,6 +1305,9 @@ document.addEventListener("click",function(e){
     case "noop":toast("غير متاح في النموذج الأولي.");break;
     case "noopMsg":toast(t.dataset.msg);break;
     case "go":go(t.dataset.view);break;
+    case "ddMode":(UI.ddMode=UI.ddMode||{})[t.dataset.dd]=t.dataset.m;var dw=$("#dd_"+t.dataset.dd);dw.querySelector(".dd-g").hidden=t.dataset.m!=="g";dw.querySelector(".dd-h").hidden=t.dataset.m!=="h";dw.querySelectorAll(".dd-mode button").forEach(function(b){b.setAttribute("aria-pressed",String(b===t));});break;
+    case "qSearch":UI.q={};["ref","status","stage","from","to","regNo","unifiedNo","funder"].forEach(function(k){var el=$("#q_"+k);UI.q[k]=el?el.value:"";});UI.qErr=(UI.q.from&&UI.q.to&&UI.q.to<UI.q.from)?"يجب ألا يكون تاريخ التقديم إلى أقل من تاريخ التقديم من.":"";render();break;
+    case "qClear":UI.q={};UI.qErr="";render();break;
     case "tab":UI.tab=+t.dataset.i;render();var tb=$("#tab"+UI.tab);if(tb)tb.focus();break;
     case "start":startService();break;
     case "viewCard":modal({title:"عرض بطاقة الخدمة",text:"سيتم الانتقال إلى بطاقة الخدمة، ولن تُحفظ البيانات غير المحفوظة.",ok:"الانتقال",onOk:function(){UI.draft=null;go("home");}});break;
@@ -1282,7 +1370,7 @@ document.addEventListener("change",function(e){
   var t=e.target;
   if(t.id==="agree"){UI.draft.agree=t.checked;var nb=$("#nextBtn");if(nb)nb.disabled=!t.checked;if(t.checked){delete UI.errors.agree;var fa=$("#f-agree");if(fa)fa.classList.remove("invalid");}return;}
   if(t.name==="pAction"&&UI.view==="process"){var rr=byId(UI.id);UI.pAction=t.value;var cmx=$("#pComment");UI.pComment=cmx?cmx.value:"";if($("#p_projectName")){rr.project=rr.project||{};PROJ.concat([{id:"recommendation"}]).forEach(function(f){var el=$("#p_"+f.id);if(el)rr.project[f.id]=el.value;});}delete UI.errors.pAction;render();var rd=$('input[name="pAction"][value="'+t.value+'"]');if(rd)rd.focus();return;}
-  if(t.id==="p_licDate"){var hl=$("#hijLic");if(hl)hl.textContent=t.value?"يوافق: "+hijri(t.value):"";}
+  if(t.dataset&&t.dataset.ddin){ddChange(t);return;}
   if(false){S.scenario=t.value;save();toast(t.value==="integ"?"تم التبديل إلى سيناريو التكامل مع التراخيص الزراعية.":"تم التبديل إلى سيناريو بدون تكامل.");render();return;}
   if(t.id==="roleSel"){UI.role=t.value;UI.view=UI.role==="applicant"?"guide":"inbox";UI.errors={};render(true);return;}
   if(t.dataset&&t.dataset.field==="funder"&&UI.view==="form"){collectForm();delete UI.errors.funder;render();var fo=$("#funder");if(fo)fo.focus();return;}
